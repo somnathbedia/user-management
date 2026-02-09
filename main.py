@@ -1,8 +1,21 @@
 from fastapi import FastAPI,Path,HTTPException,Query,Request
+from fastapi.responses import JSONResponse
 import json
-from utilities import load_user
+from utilities import load_user,save_data
+
+from pydantic import BaseModel,EmailStr,Field
+from typing import Dict,Annotated
 
 app = FastAPI()
+
+class User(BaseModel):
+    id:Annotated[int,Field(...,description='ID of the user',examples=1)]
+    name:Annotated[str,Field(...,description="Name od the user",examples='John Doe')]
+    age:Annotated[int,Field(...,description="Age of the user",gt=0,lt=125)]
+    email:EmailStr
+    city:Annotated[str,Field(...,description="User's City",examples='New York')]
+    skills:list
+    is_active:bool
 
 @app.get("/")
 def home():
@@ -41,3 +54,20 @@ async def  update_city(request:Request,user_id: int = Path(Description="This is 
         
     # print(data)
     return {"message":"User city updated"}
+
+@app.post('/create')
+async def create_user(user:User):
+
+    # load the existing data
+    data = load_user()
+    #check is the user already exist
+    for u in data:
+        if u["id"] == user.id:
+            raise HTTPException(status_code=400, detail="User already exists")
+    # New user add to database
+    data.append(user.model_dump())
+
+    # save into the json file
+    save_data(data)
+
+    return JSONResponse(status_code=201,content={'message':'user created successfully!'})   
